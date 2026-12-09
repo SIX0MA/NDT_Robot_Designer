@@ -56,7 +56,7 @@ button,select,input,textarea{font:inherit;color:inherit}
   <span class="sep"></span>
   <select class="b" id="camSel" aria-label="มุมมอง"><option value="">มุมมอง…</option><option value="iso">มุมเฉียง (ISO)</option><option value="front">ด้านหน้า</option><option value="top">ด้านบน</option><option value="side">ด้านข้าง</option><option value="rear">ด้านหลัง</option></select>
   <button class="b" id="bMove" aria-pressed="false" title="กด M เพื่อสลับ">✥ Move: Off</button>
-  <button class="b pri" id="bPres">▶ Present</button>
+  <button class="b" id="bCap">📷 Capture</button><button class="b pri" id="bPres">▶ Present</button>
   <details class="menu"><summary class="b">⋯ เพิ่มเติม</summary><div class="mpop">
    <button class="b on" id="bSel" aria-pressed="true">Select mode</button>
    <button class="b on" id="bHQ" aria-pressed="true" title="เงาและวัสดุสมจริง">HQ</button>
@@ -134,7 +134,7 @@ button.bgsw{display:inline-flex;align-items:center;gap:6px}button.bgsw i{width:1
 .legend b{display:inline-block;min-width:26px;color:#1554c4}
 </style>
 <section class="center" aria-label="Viewer">
-  <div class="pane on" id="t3d"><div id="loading">Loading 3D…</div><div id="tip" aria-hidden="true"></div><div id="pcard" hidden><input id="pTitle" aria-label="ชื่อโครงการ" maxlength="80"><ul id="pSpec"></ul><div class="btns"><button class="b" id="pCopy">Copy image</button><button class="b on" id="pRot" aria-pressed="true">Auto-rotate</button><button class="b" id="pExit">Exit (Esc)</button></div></div>
+  <div class="pane on" id="t3d"><div id="loading">Loading 3D…</div><div id="tip" aria-hidden="true"></div><div id="pcard" hidden><input id="pTitle" aria-label="ชื่อโครงการ" maxlength="80"><ul id="pSpec"></ul><div class="btns"><button class="b" id="pCap">📷 Capture</button><button class="b" id="pCopy">Copy image</button><button class="b on" id="pRot" aria-pressed="true">Auto-rotate</button><button class="b" id="pExit">Exit (Esc)</button></div></div>
   <div class="status" id="status">ลากซ้าย = หมุนรอบจุดที่ชี้ · ลากขวา = เลื่อน · ล้อ = ซูมเข้าหาเมาส์ · ดับเบิลคลิก = โฟกัส · F = มองทั้งหมด</div></div>
   <div class="pane doc" id="tasm"></div>
   <div class="pane doc" id="tmnt"></div>
@@ -171,6 +171,7 @@ dialog .btns{justify-content:flex-end}
 </div>
 </div>
 <div id="toast" role="status"></div>
+<dialog id="capDlg"><h2>Capture 3D · PNG</h2><p>บันทึกภาพ หรือกดค้างที่ภาพเพื่อบันทึกลง Photos บน iPhone</p><img id="capImg" alt="Captured 3D model" style="display:block;width:100%;max-height:55vh;object-fit:contain"><div class="btns"><button class="b" id="capShare">แชร์ / Save Image</button><a class="b" id="capSave" download="UR7e-Workstation.png">Download PNG</a><button class="b" id="capClose">Close</button></div></dialog>
 <dialog id="dlg"><h2 id="dlgT">Export JSON</h2><textarea id="dlgX" spellcheck="false"></textarea><div class="btns"><input type="file" id="dlgF" accept=".json,application/json" style="display:none"><button class="b" id="dlgFile">เลือกไฟล์…</button><button class="b" id="dlgCopy">Copy</button><button class="b pri" id="dlgOk">Apply</button><button class="b" id="dlgClose">Close</button></div></dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -584,7 +585,7 @@ let V=null;
 function init3d(){
  if(!window.THREE){$('loading').textContent='โหลดไลบรารี 3D ไม่ได้ ดูแบบในแท็บอื่นแทน';return}
  
- const box=$('t3d'),r=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true});r.setPixelRatio(Math.min(devicePixelRatio,2));r.setClearColor(0xe9edf1);box.prepend(r.domElement);$('loading').remove();
+ const box=$('t3d'),r=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true});r.setPixelRatio(Math.min(devicePixelRatio,3));r.setClearColor(0xe9edf1);box.prepend(r.domElement);$('loading').remove();
  r.outputEncoding=THREE.sRGBEncoding;r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=0.95;r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;
  const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,50,40000);
  const ctl=new THREE.OrbitControls(cam,r.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI*0.499;ctl.minDistance=400;ctl.maxDistance=20000;
@@ -681,9 +682,12 @@ $('bPres').onclick=()=>present(true);$('pExit').onclick=()=>present(false);
 $('pRot').onclick=()=>{if(!V)return;V.ctl.autoRotate=!V.ctl.autoRotate;$('pRot').classList.toggle('on',V.ctl.autoRotate);$('pRot').setAttribute('aria-pressed',V.ctl.autoRotate)};
 $('pTitle').addEventListener('change',e=>{S.T.title=e.target.value.slice(0,80);save()});
 $('pCopy').onclick=async()=>{if(!V)return;try{V.hl.visible=false;V.r.render(V.sc,V.cam);const blob=await new Promise(r=>V.r.domElement.toBlob(r,'image/png'));await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);toast('คัดลอกภาพแล้ว — วางลงสไลด์หรือแชทได้เลย')}catch(e){toast('เบราว์เซอร์ไม่อนุญาตให้คัดลอกภาพ — ใช้ปุ่ม Print Screen แทน')}};
-try{HQ=mobile.matches?false:localStorage.getItem('ur7e-hq')!=='0'}catch(e){}
+let capURL=null,capFile=null;
+function capture3D(){if(!V){toast('3D ยังไม่พร้อม');return}if(!$('t3d').classList.contains('on')){tab('t3d')}resize();const h=V.hl.visible,b=V.hb.visible;try{V.hl.visible=false;V.hb.visible=false;V.r.render(V.sc,V.cam);V.r.domElement.toBlob(blob=>{if(!blob){toast('ไม่สามารถสร้างภาพได้');return}if(capURL)URL.revokeObjectURL(capURL);capURL=URL.createObjectURL(blob);capFile=new File([blob],'UR7e-Workstation.png',{type:'image/png'});$('capImg').src=capURL;$('capSave').href=capURL;$('capShare').hidden=!(navigator.canShare&&navigator.canShare({files:[capFile]}));$('capDlg').showModal()},'image/png')}catch(e){toast('Capture ไม่สำเร็จ')}finally{V.hl.visible=h;V.hb.visible=b}}
+$('bCap').onclick=capture3D;$('pCap').onclick=capture3D;$('capClose').onclick=()=>$('capDlg').close();$('capShare').onclick=async()=>{try{await navigator.share({files:[capFile]})}catch(e){if(e.name!=='AbortError')toast('ใช้ Download PNG หรือกดค้างที่ภาพแทน')}};
+HQ=true;
 $('bHQ').onclick=()=>{HQ=!HQ;try{localStorage.setItem('ur7e-hq',HQ?'1':'0')}catch(e){}const b=$('bHQ');b.classList.toggle('on',HQ);b.setAttribute('aria-pressed',HQ);b.textContent=HQ?'HQ':'Fast';applyHQ();build3d()};
-function applyHQ(){if(!V)return;V.r.shadowMap.enabled=HQ;V.dl.castShadow=HQ;V.r.setPixelRatio(HQ?Math.min(devicePixelRatio,2):1);resize();Object.values(MAT).forEach(m=>m.needsUpdate=true)}
+function applyHQ(){if(!V)return;V.r.shadowMap.enabled=HQ;V.dl.castShadow=HQ;V.r.setPixelRatio(HQ?Math.min(devicePixelRatio,3):1);resize();Object.values(MAT).forEach(m=>m.needsUpdate=true)}
 function stat(){if(mobile.matches){$('status').textContent=moveMode?'Move On: ลากอุปกรณ์เพื่อย้าย · 2 นิ้วซูม/เลื่อน':'1 นิ้วหมุน · 2 นิ้วซูม/เลื่อน · แตะเลือก แล้วกดปรับค่า';return}$('status').textContent=!selMode?'View: ลากซ้าย = หมุนรอบจุดที่ชี้ · ลากขวา/ปุ่มกลาง = เลื่อน · ล้อ = ซูมเข้าหาเมาส์ · ดับเบิลคลิก = โฟกัส · F = มองทั้งหมด':moveMode?'Move: On — ลากอุปกรณ์เพื่อย้าย · ลูกศรขยับทีละ 5 มม. (Shift = 50) · กด M เพื่อปิด':'ลากซ้าย = หมุนรอบจุดที่ชี้ · ลากขวา = เลื่อน · ล้อ = ซูมเข้าหาเมาส์ · ดับเบิลคลิก = โฟกัส · F = มองทั้งหมด · M = เปิดการย้ายอุปกรณ์'}
 $('bSel').onclick=()=>{selMode=!selMode;$('bSel').classList.toggle('on',selMode);$('bSel').setAttribute('aria-pressed',selMode);stat()};
 function setMove(on){moveMode=on;const b=$('bMove');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.textContent='✥ Move: '+(on?'On':'Off');stat()}
